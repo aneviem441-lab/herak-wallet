@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Herak Wallet — Self-Custody TON Web Wallet</title>
+<meta name="description" content="Fast, non-custodial TON web wallet with TON Connect v2 support.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  .pro-card { border: 1px solid rgba(59, 130, 246, 0.35); background: linear-gradient(180deg, rgba(30, 58, 138, 0.18), rgba(15, 23, 42, 0.6)); }
+  .pro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 10px; }
+  .pro-tier {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 10px 8px; border-radius: 10px; text-decoration: none; color: #f8fafc;
+    background: rgba(0, 152, 234, 0.16); border: 1px solid rgba(0, 152, 234, 0.4);
+    font-weight: 600; font-size: 13px; text-align: center; transition: background 0.15s;
+  }
+  .pro-tier:hover { background: rgba(0, 152, 234, 0.3); }
+  .pro-tier span { font-size: 11px; font-weight: 400; color: #cbd5e1; margin-top: 2px; }
+  .treasury-addr { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #94a3b8; word-break: break-all; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <img src="icon.png" alt="Herak Wallet logo">
+    <h1>Herak Wallet</h1>
+  </div>
+
+  <!-- ============ ONBOARDING ============ -->
+  <div id="view-onboarding" class="hidden">
+    <div class="card">
+      <h2>Welcome</h2>
+      <p class="hint">A lightweight self-custody TON wallet right in your browser. Your private key never leaves this device — it is encrypted with your password and stored locally only (localStorage).</p>
+      <div class="warning">This is a demo/MVP implementation and has not been security audited. Please do not store large funds here until you have verified the functionality yourself.</div>
+      <button class="btn-primary" id="btn-create">Create New Wallet</button>
+      <div style="height:10px"></div>
+      <button class="btn-secondary" id="btn-import">Import Existing Wallet (Mnemonic)</button>
+    </div>
+
+    <div class="card pro-card">
+      <h2>Priority Pro Support &amp; Tips</h2>
+      <p class="hint">Support Herak Wallet development or unlock 30-day priority setup &amp; TON Connect integration help. Payments settle directly on TON Mainnet via Tonkeeper.</p>
+      <div class="pro-grid">
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=1000000000&amp;text=Herak%20Wallet%20Tip" target="_blank" rel="noopener">1 TON<span>Tip</span></a>
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=3000000000&amp;text=Herak%20Wallet%20Pro%2030d" target="_blank" rel="noopener">3 TON<span>Pro 30d</span></a>
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=10000000000&amp;text=Herak%20Wallet%20Setup" target="_blank" rel="noopener">10 TON<span>Priority Setup</span></a>
+      </div>
+      <div class="treasury-addr">TON Mainnet recipient: UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq</div>
+    </div>
+  </div>
+
+  <!-- ============ CREATE FLOW ============ -->
+  <div id="view-create" class="hidden">
+    <div class="card">
+      <h2>Your Recovery Phrase</h2>
+      <p class="hint">Write down these 24 words in exact order on paper. Never share them with anyone — anyone with these words has full access to your funds.</p>
+      <div class="mnemonic-box" id="mnemonic-display"></div>
+      <button class="btn-primary" id="btn-create-confirm">I Saved My Phrase — Continue</button>
+    </div>
+  </div>
+
+  <!-- ============ IMPORT FLOW ============ -->
+  <div id="view-import" class="hidden">
+    <div class="card">
+      <h2>Import Wallet</h2>
+      <p class="hint">Enter your 24 recovery words separated by spaces.</p>
+      <textarea id="import-mnemonic" placeholder="word1 word2 word3 ..."></textarea>
+      <button class="btn-primary" id="btn-import-confirm">Import Wallet</button>
+      <div style="height:8px"></div>
+      <button class="btn-secondary" id="btn-import-cancel">Back</button>
+    </div>
+  </div>
+
+  <!-- ============ SET PASSWORD ============ -->
+  <div id="view-password" class="hidden">
+    <div class="card">
+      <h2>Protect Wallet with Password</h2>
+      <p class="hint">This password encrypts your recovery phrase stored in this browser. You will need it each time you unlock the wallet.</p>
+      <input type="password" id="pw-input" placeholder="Choose a password (min. 6 characters)">
+      <input type="password" id="pw-input-2" placeholder="Repeat password">
+      <button class="btn-primary" id="btn-password-confirm">Save &amp; Unlock</button>
+    </div>
+  </div>
+
+  <!-- ============ UNLOCK ============ -->
+  <div id="view-unlock" class="hidden">
+    <div class="card">
+      <h2>Unlock Wallet</h2>
+      <input type="password" id="unlock-pw-input" placeholder="Password">
+      <button class="btn-primary" id="btn-unlock">Unlock</button>
+      <p class="hint" id="unlock-error" style="color:#fca5a5;"></p>
+    </div>
+  </div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div id="view-dashboard" class="hidden">
+
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">Balance</h2>
+        <span id="tc-status"><span class="status-dot off"></span><span id="tc-status-text">TON Connect: inactive</span></span>
+      </div>
+      <div class="balance" id="balance-amount">–</div>
+      <div class="balance-sub">TON &middot; mainnet</div>
+      <div class="address-box" id="address-display" title="Click to copy"></div>
+      <div class="qr-wrap"><div id="qrcode"></div></div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btn-refresh">Refresh Balance</button>
+        <button class="btn-secondary" id="btn-lock">Lock</button>
+      </div>
+    </div>
+
+    <div class="card" id="connected-card" style="display:none">
+      <h2>Connected dApp</h2>
+      <div id="connected-app-info" class="hint"></div>
+      <button class="btn-danger" id="btn-disconnect" style="margin-top:10px">Disconnect</button>
+    </div>
+
+    <div class="card">
+      <h2>Connect to a dApp (TON Connect)</h2>
+      <p class="hint">Paste the TON Connect universal link provided by a dApp, or scan a QR code and open the link in this browser.</p>
+      <textarea id="tc-link-input" placeholder="https://.../ton-connect?v=2&id=...&r=..."></textarea>
+      <button class="btn-primary" id="btn-tc-connect">Connect</button>
+    </div>
+
+    <div class="card pro-card">
+      <h2>Priority Pro Support &amp; Tips</h2>
+      <p class="hint">Upgrade to 30-day priority support or tip the project on TON Mainnet.</p>
+      <div class="pro-grid">
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=1000000000&amp;text=Herak%20Wallet%20Tip" target="_blank" rel="noopener">1 TON<span>Tip</span></a>
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=3000000000&amp;text=Herak%20Wallet%20Pro%2030d" target="_blank" rel="noopener">3 TON<span>Pro 30d</span></a>
+        <a class="pro-tier" href="https://app.tonkeeper.com/transfer/UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq?amount=10000000000&amp;text=Herak%20Wallet%20Setup" target="_blank" rel="noopener">10 TON<span>Priority Setup</span></a>
+      </div>
+      <div class="treasury-addr">TON Mainnet recipient: UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq</div>
+    </div>
+
+  </div>
+
+  <div class="footer-note">
+    Herak Wallet — self-custody TON web wallet.<br>
+    Your private key never leaves this device.
+  </div>
+
+</div>
+
+<!-- ============ CONNECT REQUEST MODAL ============ -->
+<div id="modal-connect" class="overlay hidden">
+  <div class="modal">
+    <h3>Connection Request</h3>
+    <div class="origin" id="connect-origin">–</div>
+    <p class="hint">This application is requesting access to your TON wallet address. No private key is shared.</p>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-connect-reject">Reject</button>
+      <button class="btn-primary" id="btn-connect-approve">Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TRANSACTION MODAL ============ -->
+<div id="modal-tx" class="overlay hidden">
+  <div class="modal">
+    <h3>Transaction Request</h3>
+    <div class="origin" id="tx-origin">–</div>
+    <div id="tx-details"></div>
+    <div class="warning">Verify the amount and recipient address carefully. Blockchain transactions are irreversible.</div>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-tx-reject">Reject</button>
+      <button class="btn-primary" id="btn-tx-approve">Sign &amp; Send</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://unpkg.com/tonweb@0.0.66/dist/tonweb.js"></script>
+<script src="https://unpkg.com/tonweb-mnemonic@1.0.1/dist/web/index.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tweetnacl/1.0.3/nacl.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
