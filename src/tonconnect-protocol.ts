@@ -219,19 +219,49 @@ export function validateManifest(raw: unknown): { manifest: DAppManifest; domain
   };
 }
 
-export async function fetchAndValidateManifest(
-  manifestUrl: string,
-): Promise<{ manifest: DAppManifest; domain: string }> {
-  let res: Response;
-  try {
-    res = await fetch(manifestUrl, { mode: 'cors' });
-  } catch {
-    throw new ProtocolError(CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR, 'Failed to fetch app manifest');
-  }
+/** Same-origin server-side proxy (api/manifest.ts) for manifests without CORS headers. */
+export const MANIFEST_PROXY_PATH = '/api/manifest';
+
+async function readManifestJson(res: Response): Promise<unknown> {
   if (!res.ok) {
     throw new ProtocolError(
       CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR,
       `App manifest returned HTTP ${res.status}`,
+    );
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new ProtocolError(CONNECT_EVENT_ERROR_CODES.MANIFEST_CONTENT_ERROR, 'App manifest is not valid JSON');
+  }
+}
+
+export async function fetchAndValidateManifest(
+  manifestUrl: string,
+): Promise<{ manifest: DAppManifest; domain: string }> {
+  // 1) Try a direct browser fetch (works when the dApp sends CORS headers).
+  let directError: ProtocolError | null = null;
+  try {
+    const res = await fetch(manifestUrl, { mode: 'cors' });
+    return validateManifest(await readManifestJson(res));
+  } catch (e) {
+    // HTTP errors and invalid JSON are real manifest problems; only network/CORS
+    // failures (TypeError) fall through to the proxy.
+    if (e instanceof ProtocolError && !/^App manifest returned HTTP /.test(e.message)) throw e;
+    if (e instanceof ProtocolError) directError = e;
+  }
+
+  // 2) Fall back to the same-origin proxy (dApp manifest without CORS, e.g. stand.ton-connect.io).
+  let res: Response;
+  try {
+    res = await fetch(`${MANIFEST_PROXY_PATH}?url=${encodeURIComponent(manifestUrl)}`, { mode: 'cors' });
+  } catch {
+    throw directError ?? new ProtocolError(CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR, 'Failed to fetch app manifest');
+  }
+  if (!res.ok) {
+    throw directError ?? new ProtocolError(
+      CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR,
+      'Failed to fetch app manifest',
     );
   }
   let json: unknown;
