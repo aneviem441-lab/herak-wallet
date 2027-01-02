@@ -11,11 +11,9 @@ import {
   MAINNET_NETWORK_ID,
   WalletAddressInfo,
   WalletVersion,
-  broadcastExternalBoc,
-  buildSignedExternalBoc,
   deriveKeyPair,
   fetchAddressBalance,
-  fetchWalletSeqno,
+  sendWalletTransaction,
   generateWalletMnemonic,
   getWalletAddressInfo,
   parseFriendlyDestination,
@@ -706,28 +704,22 @@ $('btn-tx-approve').addEventListener('click', async () => {
   pendingTx = null;
 
   try {
-    const version = env.session.walletVersion;
-    const info = getWalletAddressInfo(activeKeyPair.publicKey, version);
-    const { seqno, isDeployed } = await fetchWalletSeqno(info.friendlyNonBounceable);
-    if (payload.valid_until !== undefined && payload.valid_until < Math.floor(Date.now() / 1000)) {
-      throw new ProtocolError(SEND_TRANSACTION_ERROR_CODES.BAD_REQUEST_ERROR, 'Transaction request has expired');
-    }
-    const bocBase64 = buildSignedExternalBoc({
+    const bocBase64 = await sendWalletTransaction({
       keyPair: activeKeyPair,
-      version,
-      seqno,
+      version: env.session.walletVersion,
       messages: payload.messages!,
-      timeout: payload.valid_until,
-      includeStateInit: !isDeployed,
+      validUntil: payload.valid_until,
     });
-    await broadcastExternalBoc(bocBase64);
     await sendRpcReply(env, { result: bocBase64, id: env.rpc.id });
     toast('Transaction sent.');
     refreshBalance();
   } catch (e) {
     console.error('Transaction failed', e);
+    const error = e instanceof Error && e.name === 'TransactionExpiredError'
+      ? new ProtocolError(SEND_TRANSACTION_ERROR_CODES.BAD_REQUEST_ERROR, e.message)
+      : e;
     await sendRpcReply(env, {
-      error: { code: e instanceof ProtocolError ? e.code : SEND_TRANSACTION_ERROR_CODES.UNKNOWN_ERROR, message: e instanceof Error ? e.message : String(e) },
+      error: { code: error instanceof ProtocolError ? error.code : SEND_TRANSACTION_ERROR_CODES.UNKNOWN_ERROR, message: error instanceof Error ? error.message : String(error) },
       id: env.rpc.id,
     });
     toast('Transaction failed: ' + (e instanceof Error ? e.message : String(e)));
