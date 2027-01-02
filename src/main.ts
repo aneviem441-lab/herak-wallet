@@ -437,7 +437,11 @@ async function handleConnectLink(rawUrl: string): Promise<void> {
     domain = res.domain;
   } catch (e) {
     const code = e instanceof ProtocolError ? e.code : CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR;
-    const message = e instanceof Error ? e.message : 'Manifest error';
+    const message = code === CONNECT_EVENT_ERROR_CODES.MANIFEST_NOT_FOUND_ERROR
+      ? 'App manifest not found'
+      : code === CONNECT_EVENT_ERROR_CODES.MANIFEST_CONTENT_ERROR
+        ? 'App manifest content error'
+        : e instanceof Error ? e.message : 'Manifest error';
     try {
       const sc = new SessionCrypto();
       await sendEncryptedBridgeMessage({
