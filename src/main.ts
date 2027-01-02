@@ -622,6 +622,11 @@ async function handleIncomingRpc(env: IncomingRpcEnvelope): Promise<void> {
         sessionWalletInfo.address,
         sessionWalletInfo.maxMessages,
       );
+      const totalAmount = (payload.messages || []).reduce((sum, m) => sum + BigInt(m.amount), 0n);
+      const balance = await fetchAddressBalance(sessionWalletInfo.friendlyNonBounceable);
+      if (totalAmount > balance) {
+        throw new ProtocolError(SEND_TRANSACTION_ERROR_CODES.BAD_REQUEST_ERROR, 'Insufficient balance');
+      }
       pendingTx = { env, payload };
       renderTxModal(session, payload);
     } catch (e) {
@@ -700,6 +705,9 @@ $('btn-tx-approve').addEventListener('click', async () => {
     const version = env.session.walletVersion;
     const info = getWalletAddressInfo(activeKeyPair.publicKey, version);
     const { seqno, isDeployed } = await fetchWalletSeqno(info.friendlyNonBounceable);
+    if (payload.valid_until !== undefined && payload.valid_until < Math.floor(Date.now() / 1000)) {
+      throw new ProtocolError(SEND_TRANSACTION_ERROR_CODES.BAD_REQUEST_ERROR, 'Transaction request has expired');
+    }
     const bocBase64 = buildSignedExternalBoc({
       keyPair: activeKeyPair,
       version,
@@ -715,7 +723,7 @@ $('btn-tx-approve').addEventListener('click', async () => {
   } catch (e) {
     console.error('Transaction failed', e);
     await sendRpcReply(env, {
-      error: { code: SEND_TRANSACTION_ERROR_CODES.UNKNOWN_ERROR, message: e instanceof Error ? e.message : String(e) },
+      error: { code: e instanceof ProtocolError ? e.code : SEND_TRANSACTION_ERROR_CODES.UNKNOWN_ERROR, message: e instanceof Error ? e.message : String(e) },
       id: env.rpc.id,
     });
     toast('Transaction failed: ' + (e instanceof Error ? e.message : String(e)));
