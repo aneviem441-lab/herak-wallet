@@ -111,6 +111,11 @@ describe('Herak Wallet TON Connect v2 (2026.05.18)', async () => {
     expect(ev.payload.device.appName).toBe('herak-wallet');
     expect(ev.payload.device.platform).toBe('browser');
     expect(ev.payload.device.maxProtocolVersion).toBe(2);
+    expect(ev.payload.device.features).toEqual([
+      'SendTransaction',
+      { name: 'SendTransaction', maxMessages: 255, extraCurrencySupported: false },
+      { name: 'SignData', types: ['text', 'binary', 'cell'] },
+    ]);
     expect(ev.payload.items).toHaveLength(3);
 
     const proofReply = ev.payload.items[1] as ReturnType<typeof buildTonProofReply>;
@@ -122,6 +127,25 @@ describe('Herak Wallet TON Connect v2 (2026.05.18)', async () => {
     const errEv = buildConnectEventError(1, CONNECT_EVENT_ERROR_CODES.USER_REJECTS_ERROR, 'User declined');
     expect(errEv.event).toBe('connect_error');
     expect(errEv.payload.code).toBe(300);
+  });
+
+  it('advertises the legacy SendTransaction string together with object features for v4R2', () => {
+    const ev = buildConnectEventSuccess({
+      eventId: 1,
+      connectRequest: {
+        manifestUrl: 'https://tonportfolio.app/tonconnect-manifest.json',
+        items: [{ name: 'ton_addr' }],
+      },
+      walletInfo: v4,
+      secretKey: kp.secretKey,
+      domain: 'tonportfolio.app',
+    });
+    const wire = JSON.parse(JSON.stringify(ev));
+    expect(wire.payload.device.features).toEqual([
+      'SendTransaction',
+      { name: 'SendTransaction', maxMessages: 4, extraCurrencySupported: false },
+      { name: 'SignData', types: ['text', 'binary', 'cell'] },
+    ]);
   });
 
   it('validates sendTransaction constraints and builds atomic W5 external BoC', () => {

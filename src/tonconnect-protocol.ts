@@ -280,6 +280,7 @@ export function buildDeviceInfo(maxMessages: number) {
     appVersion: APP_VERSION,
     maxProtocolVersion: MAX_PROTOCOL_VERSION,
     features: [
+      'SendTransaction' as const, // Deprecated string form, kept for backward compatibility.
       {
         name: 'SendTransaction',
         maxMessages,
