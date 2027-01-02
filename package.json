@@ -1,0 +1,25 @@
+{
+  "name": "herak-wallet",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Self-custody TON web wallet (W5 v5r1 & v4R2) with full TON Connect v2 support",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --minify --format=iife --target=es2020 --outfile=app.js --inject:src/polyfills.ts --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ton/core": "^0.63.1",
+    "@ton/crypto": "^4.0.2",
+    "@ton/ton": "^16.3.0",
+    "@tonconnect/protocol": "^3.0.0",
+    "buffer": "^6.0.3",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}

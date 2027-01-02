@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Herak Wallet — Self-Custody TON Web Wallet</title>
-<meta name="description" content="Fast, non-custodial TON web wallet with TON Connect v2 support.">
+<meta name="description" content="Fast, non-custodial TON web wallet (W5 v5r1 & v4R2) with full TON Connect v2 support.">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -19,6 +19,17 @@
   .pro-tier:hover { background: rgba(0, 152, 234, 0.3); }
   .pro-tier span { font-size: 11px; font-weight: 400; color: #cbd5e1; margin-top: 2px; }
   .treasury-addr { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #94a3b8; word-break: break-all; margin-top: 6px; }
+  .ver-select { width: 100%; padding: 8px 10px; border-radius: 8px; background: #0f172a; color: #f8fafc; border: 1px solid #334155; margin-bottom: 10px; font-size: 13px; }
+  .ver-badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0, 152, 234, 0.2); color: #7dd3fc; border: 1px solid rgba(0, 152, 234, 0.4); }
+  .session-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.15); }
+  .session-row:last-child { border-bottom: none; }
+  .session-meta { min-width: 0; }
+  .session-title { font-weight: 600; font-size: 13px; color: #f8fafc; }
+  .session-sub { font-size: 11px; color: #94a3b8; word-break: break-all; }
+  .btn-sm { width: auto !important; padding: 6px 10px !important; font-size: 12px !important; }
+  .connect-icon { width: 48px; height: 48px; border-radius: 10px; margin-bottom: 8px; display: none; object-fit: cover; }
+  .sd-box { max-height: 180px; overflow-y: auto; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; margin: 10px 0; font-size: 12px; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
+  .sd-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 </style>
 </head>
 <body>
@@ -33,8 +44,8 @@
   <div id="view-onboarding" class="hidden">
     <div class="card">
       <h2>Welcome</h2>
-      <p class="hint">A lightweight self-custody TON wallet right in your browser. Your private key never leaves this device — it is encrypted with your password and stored locally only (localStorage).</p>
-      <div class="warning">This is a demo/MVP implementation and has not been security audited. Please do not store large funds here until you have verified the functionality yourself.</div>
+      <p class="hint">A lightweight self-custody TON wallet right in your browser (W5 v5r1 &amp; v4R2). Your private key never leaves this device — it is encrypted with your password and stored locally only (localStorage).</p>
+      <div class="warning">This is a self-custody web wallet. Keep your 24-word recovery phrase backed up safely offline.</div>
       <button class="btn-primary" id="btn-create">Create New Wallet</button>
       <div style="height:10px"></div>
       <button class="btn-secondary" id="btn-import">Import Existing Wallet (Mnemonic)</button>
@@ -78,7 +89,11 @@
   <div id="view-password" class="hidden">
     <div class="card">
       <h2>Protect Wallet with Password</h2>
-      <p class="hint">This password encrypts your recovery phrase stored in this browser. You will need it each time you unlock the wallet.</p>
+      <p class="hint">This password encrypts your recovery phrase stored in this browser. Choose your wallet contract version (W5 v5r1 is recommended).</p>
+      <select id="wallet-version-select" class="ver-select">
+        <option value="v5r1" selected>Wallet W5 (v5r1) — Default</option>
+        <option value="v4r2">Wallet v4R2 — Legacy</option>
+      </select>
       <input type="password" id="pw-input" placeholder="Choose a password (min. 6 characters)">
       <input type="password" id="pw-input-2" placeholder="Repeat password">
       <button class="btn-primary" id="btn-password-confirm">Save &amp; Unlock</button>
@@ -100,12 +115,16 @@
 
     <div class="card">
       <div class="row">
-        <h2 style="margin:0">Balance</h2>
+        <h2 style="margin:0">Balance <span id="wallet-ver-badge" class="ver-badge">W5 (v5r1)</span></h2>
         <span id="tc-status"><span class="status-dot off"></span><span id="tc-status-text">TON Connect: inactive</span></span>
       </div>
       <div class="balance" id="balance-amount">–</div>
-      <div class="balance-sub">TON &middot; mainnet</div>
+      <div class="balance-sub">TON &middot; mainnet (-239)</div>
       <div class="address-box" id="address-display" title="Click to copy"></div>
+      <select id="dash-version-select" class="ver-select" style="margin-top:8px">
+        <option value="v5r1">Wallet W5 (v5r1)</option>
+        <option value="v4r2">Wallet v4R2</option>
+      </select>
       <div class="qr-wrap"><div id="qrcode"></div></div>
       <div class="btn-row">
         <button class="btn-secondary" id="btn-refresh">Refresh Balance</button>
@@ -114,15 +133,14 @@
     </div>
 
     <div class="card" id="connected-card" style="display:none">
-      <h2>Connected dApp</h2>
-      <div id="connected-app-info" class="hint"></div>
-      <button class="btn-danger" id="btn-disconnect" style="margin-top:10px">Disconnect</button>
+      <h2>Connected dApps</h2>
+      <div id="connected-app-info"></div>
     </div>
 
     <div class="card">
       <h2>Connect to a dApp (TON Connect)</h2>
-      <p class="hint">Paste the TON Connect universal link provided by a dApp, or scan a QR code and open the link in this browser.</p>
-      <textarea id="tc-link-input" placeholder="https://.../ton-connect?v=2&id=...&r=..."></textarea>
+      <p class="hint">Paste a TON Connect universal link (<code>https://...?v=2&amp;id=...&amp;r=...</code>) or unified deep link (<code>tc://?v=2&amp;...</code>).</p>
+      <textarea id="tc-link-input" placeholder="tc://?v=2&amp;id=...&amp;r=... or https://herak-wallet.vercel.app/?v=2&amp;id=...&amp;r=..."></textarea>
       <button class="btn-primary" id="btn-tc-connect">Connect</button>
     </div>
 
@@ -140,7 +158,7 @@
   </div>
 
   <div class="footer-note">
-    Herak Wallet — self-custody TON web wallet.<br>
+    Herak Wallet — self-custody TON web wallet (TON Connect 2026.05.18).<br>
     Your private key never leaves this device.
   </div>
 
@@ -149,6 +167,7 @@
 <!-- ============ CONNECT REQUEST MODAL ============ -->
 <div id="modal-connect" class="overlay hidden">
   <div class="modal">
+    <img id="connect-icon" class="connect-icon" alt="dApp icon">
     <h3>Connection Request</h3>
     <div class="origin" id="connect-origin">–</div>
     <p class="hint">This application is requesting access to your TON wallet address. No private key is shared.</p>
@@ -173,11 +192,22 @@
   </div>
 </div>
 
+<!-- ============ SIGN DATA MODAL ============ -->
+<div id="modal-signdata" class="overlay hidden">
+  <div class="modal">
+    <h3>Sign Data Request</h3>
+    <div class="origin" id="sd-origin">–</div>
+    <div id="sd-warning" class="warning hidden"></div>
+    <div id="sd-details" class="sd-box sd-mono"></div>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-sd-reject">Reject</button>
+      <button class="btn-primary" id="btn-sd-approve">Sign</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
-<script src="https://unpkg.com/tonweb@0.0.66/dist/tonweb.js"></script>
-<script src="https://unpkg.com/tonweb-mnemonic@1.0.1/dist/web/index.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tweetnacl/1.0.3/nacl.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="app.js"></script>
 </body>

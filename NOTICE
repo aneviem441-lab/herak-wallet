@@ -1,0 +1,15 @@
+Herak Wallet
+Copyright (c) 2026-2027 Jozef Herak
+
+This product includes software and protocol implementations based on:
+- TON Connect Specification (https://github.com/the-ton-tech/ton-connect),
+  licensed under the Apache License, Version 2.0.
+- @tonconnect/protocol (https://github.com/ton-connect/sdk),
+  licensed under the MIT License.
+- @ton/ton, @ton/core, @ton/crypto (https://github.com/ton-org),
+  licensed under the MIT License.
+
+Modifications:
+- src/tonconnect-crypto.ts, src/tonconnect-protocol.ts, src/bridge.ts, src/ton-wallet.ts,
+  and src/main.ts implement the TON Connect 2026.05.18 wallet specification for Herak Wallet
+  (W5 v5r1 and v4R2 self-custody web wallet).
